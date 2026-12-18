@@ -21,7 +21,12 @@ TreatIQ is a **decision-support and educational tool only**.
   - Stabilisation
   - Rehabilitation
   - Aesthetics & Optimisation
-- Optional AI-assisted radiographic observation drafting (for clinician review)
+- Radiographic analysis, tooth by tooth (for clinician review):
+  - Universal numbering #1–#32, with mount orientation, film type and region per film
+  - A separate radiolucency pass on the original, a contrast-enhanced copy and zoomed tiles
+  - Tooth chart review: confirm or reject each AI finding, change a tooth's status, add your own findings and notes
+  - Radiology report: study details, technique notes, findings by region, tooth chart with provisional prognosis, impression, recommendations, limitations
+  - The reviewed chart and the report feed the treatment plan, and the report can be attached to the printed document
 - Supporting literature lookup from indexed sources (PubMed)
 - Print / Save as PDF output for case discussion
 
@@ -34,8 +39,12 @@ TreatIQ is a **decision-support and educational tool only**.
 
 ## Project Structure
 
-- `index.html` — main TreatIQ application entrypoint
-- `api/` — backend/API proxy logic (if configured)
+- `index.html` — landing page; `app.html` — the TreatIQ application
+- `api/claude.js` — proxy to the Anthropic API (`/api/generate`, `/api/analyze-xray`)
+- `api/xray/` — X-ray endpoints: `inventory` (tooth charting), `radiolucency`, `report`
+- `api/_xray/` — shared prompts, schemas and helpers for the X-ray endpoints (not routes)
+- `xray/` — X-ray review interface (`xray-ui.js`, `xray.css`) and shared logic (`lib.js`)
+- `tests/` — `xray-lib.test.js` unit tests and `dev-server.mjs` local server
 - `vercel.json` — Vercel deployment configuration
 
 ## Local Development
@@ -54,6 +63,13 @@ Then open:
 http://localhost:8080
 ```
 
+To run the API functions locally as well (needs Node 22+):
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-... node tests/dev-server.mjs 8080
+node tests/xray-lib.test.js
+```
+
 ## Deployment (Vercel)
 
 This repository is intended for Git-connected Vercel deployment:
@@ -61,6 +77,8 @@ This repository is intended for Git-connected Vercel deployment:
 1. Push changes to the production branch (e.g. `main`)
 2. Vercel auto-deploys the latest commit
 3. If needed, redeploy from Vercel Deployments with cache disabled
+
+The X-ray functions are allowed up to 300 seconds (`vercel.json`); a full analysis of a large film can take more than a minute.
 
 ## Branding Notes
 

@@ -203,7 +203,7 @@
       <h4 class="xr-sec">Tooth chart</h4>
       <p class="xr-note">The chart uses Universal numbering. Positions marked "about" are approximate. Confirm each one clinically.</p>
       <div class="xr-tw"><table><thead><tr><th>Tooth</th><th>Status</th><th>Radiographic finding</th><th>Provisional prognosis</th></tr></thead><tbody>
-        ${(r.tooth_chart || []).map(x => `<tr><td class="xr-tn">${esc(x.teeth)}</td><td>${esc(x.status)}</td><td>${esc(x.finding || '—')}</td><td><span class="xr-pg ${L.prognosisLevel(x.prognosis)}">${esc(L.prognosisLabel(x.prognosis))}</span></td></tr>`).join('')}
+        ${(r.tooth_chart || []).map(x => `<tr><td class="xr-rtn">${esc(x.teeth)}</td><td>${esc(x.status)}</td><td>${esc(x.finding || '—')}</td><td><span class="xr-pg ${L.prognosisLevel(x.prognosis)}">${esc(L.prognosisLabel(x.prognosis))}</span></td></tr>`).join('')}
       </tbody></table></div>
       <h4 class="xr-sec">Impression</h4>${ol(r.impression)}
       <h4 class="xr-sec">Recommendations</h4>${ol(r.recommendations)}

@@ -25,8 +25,13 @@ http.createServer(async (req, res) => {
     for await (const c of req) raw += c;
     if (raw.length > 4.5 * 1024 * 1024) { res.statusCode = 413; return res.end('Request Entity Too Large (Vercel limit 4.5 MB)'); }
     req.body = raw ? JSON.parse(raw) : {};
-    const mod = await import(pathToFileURL(file).href);
-    return mod.default(req, vercelRes(res));
+    try {
+      const mod = await import(pathToFileURL(file).href);
+      return await mod.default(req, vercelRes(res));
+    } catch (e) {
+      console.error(e);
+      res.statusCode = 500; return res.end(JSON.stringify({ error: e.message }));
+    }
   }
   let p = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
   const file = path.join(root, p);

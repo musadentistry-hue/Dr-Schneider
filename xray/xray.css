@@ -118,7 +118,7 @@
 .xr-rpt th { text-align: left; background: var(--xr-soft); font-weight: 600; padding: 7px 9px; border-bottom: 1.5px solid var(--rule); }
 .xr-rpt td { padding: 7px 9px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .xr-rpt .xr-kv td:first-child { width: 36%; color: var(--muted); }
-.xr-rpt .xr-tn { all: unset; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xr-rpt .xr-rtn { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .xr-note { font-size: 12.5px; color: var(--muted); }
 .xr-pg { font-weight: 600; white-space: nowrap; }
 .xr-pg.ok { color: var(--xr-green); } .xr-pg.mid { color: var(--xr-amber); } .xr-pg.bad { color: var(--xr-red); } .xr-pg.na { color: var(--muted); }
