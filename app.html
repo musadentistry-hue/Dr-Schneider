@@ -335,6 +335,7 @@
     .phase-block { break-inside: avoid; }
   }
 </style>
+<link rel="stylesheet" href="xray/xray.css">
 </head>
 <body>
 <div class="shell">
@@ -384,20 +385,53 @@
 
   <div class="input-card">
     <h2>Radiographic Analysis</h2>
-    <p>Upload X-rays or radiographic images. The AI will generate preliminary observations to help populate the diagnosis field below — these are not a diagnosis and must be independently verified.</p>
+    <p>Upload each radiograph as its own file. TreatIQ charts every tooth with Universal numbering (#1–#32), runs a separate check for radiolucencies, and writes a radiology report from the chart you review. The reviewed chart and report then feed the treatment plan.</p>
     <div class="xray-notice">
       <strong>Preliminary aid only, not a diagnostic tool.</strong> AI-generated image observations are unverified and may be incomplete or inaccurate. The treating dentist must independently review all findings before clinical use.
     </div>
-    <div class="field">
-      <label>X-ray / Radiograph Images</label>
-      <input type="file" id="xrayInput" accept="image/*" multiple style="border:1.5px solid var(--rule);border-radius:7px;padding:10px 13px;width:100%;font-family:'DM Sans',sans-serif;font-size:14px;background:var(--paper);">
+    <div class="xr" id="xr">
+      <div class="xr-bar">
+        <span class="lbl">Mount orientation</span>
+        <div class="xr-seg" id="xrOrient" role="group" aria-label="Mount orientation">
+          <button type="button" data-xa="orient" data-v="viewer" title="Labial view: the patient's right is on the left of the image">Viewer</button>
+          <button type="button" data-xa="orient" data-v="patient" title="Lingual view: the patient's right is on the right of the image">Patient</button>
+        </div>
+        <button type="button" class="xr-btn primary" data-xa="analyze-all" id="xrAnalyzeAll">Analyse all films</button>
+      </div>
+      <label class="xr-drop" id="xrDrop">
+        <strong>Drop radiographs here or click to choose</strong>
+        One film per file, PNG or JPEG at original resolution. Screenshots of a full mount lose the detail needed for caries and periapical findings.
+        <input type="file" id="xrayInput" accept="image/png,image/jpeg,image/webp" multiple>
+      </label>
+      <div class="xr-films" id="xrFilms"></div>
+
+      <div id="xrReview" hidden>
+        <h3>Tooth chart <small id="xrCount"></small></h3>
+        <div class="xr-odo-wrap"><div class="xr-odo" id="xrOdo"></div></div>
+        <div class="xr-legend">
+          <span><b style="border-color:var(--xr-red);background:var(--xr-red-bg)"></b>Confirmed finding</span>
+          <span><b style="border-color:#f59e0b;background:var(--xr-amber-bg)"></b>Finding to review</span>
+          <span><b style="border-color:var(--rule);background:repeating-linear-gradient(135deg,#fff 0 3px,#e5e7eb 3px 6px)"></b>Missing</span>
+          <span><b style="border-color:#93c5fd"></b>Implant</span>
+          <span><b style="border-color:var(--rule);border-style:dotted"></b>Not in any film</span>
+          <span>? low numbering confidence · ✎ edited by you</span>
+        </div>
+
+        <h3>Tooth detail</h3>
+        <div class="xr-panel" id="xrEditor"></div>
+
+        <h3>Radiolucency findings <small id="xrFindCount"></small></h3>
+        <div id="xrFindings"></div>
+
+        <h3>Radiology report <button type="button" class="xr-btn" data-xa="copy-report" id="xrCopyReport" hidden>Copy report text</button></h3>
+        <div class="xr-ind">
+          <input id="xrIndication" placeholder="Clinical indication (optional), e.g. comprehensive implant evaluation" aria-label="Clinical indication">
+          <button type="button" class="xr-btn primary" data-xa="report" id="xrReportBtn">Generate radiology report</button>
+        </div>
+        <div id="xrReport"></div>
+      </div>
+      <div class="xr-toast" id="xrToast" role="status" hidden></div>
     </div>
-    <div id="xrayPreview" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;"></div>
-    <div id="xrayStatus" style="font-size:12px;color:var(--muted);margin-bottom:10px;"></div>
-    <button class="btn-print" id="btnAnalyzeXray" onclick="analyzeXrays()" style="display:none;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      Analyse X-rays
-    </button>
   </div>
 
   <div class="input-card">
@@ -478,122 +512,13 @@
   </div>
 </div>
 
+<script src="xray/lib.js"></script>
+<script src="xray/xray-ui.js"></script>
 <script>
 const today = new Date();
 const dateStr = today.toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' });
 document.getElementById('headerDate').textContent = dateStr;
 document.getElementById('footerDate').textContent = dateStr;
-
-let xrayFiles = [];
-
-document.getElementById('xrayInput').addEventListener('change', async (e) => {
-  xrayFiles = Array.from(e.target.files);
-  const preview = document.getElementById('xrayPreview');
-  preview.innerHTML = '';
-  const btn = document.getElementById('btnAnalyzeXray');
-
-  if (!xrayFiles.length) { btn.style.display = 'none'; return; }
-
-  for (const file of xrayFiles) {
-    const url = URL.createObjectURL(file);
-    const img = document.createElement('img');
-    img.src = url;
-    img.style.cssText = 'width:70px;height:70px;object-fit:cover;border-radius:6px;border:1.5px solid var(--rule);';
-    preview.appendChild(img);
-  }
-  btn.style.display = 'flex';
-  document.getElementById('xrayStatus').textContent = `${xrayFiles.length} image(s) ready to analyse.`;
-});
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-async function analyzeXrays() {
-  if (!xrayFiles.length) return;
-  const btn = document.getElementById('btnAnalyzeXray');
-  const status = document.getElementById('xrayStatus');
-  btn.disabled = true;
-  status.textContent = 'Analysing radiographs…';
-
-  try {
-    const imageBlocks = [];
-    for (const file of xrayFiles) {
-      const b64 = await fileToBase64(file);
-      const mediaType = file.type || 'image/jpeg';
-      imageBlocks.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data: b64 } });
-    }
-
-    const content = [
-      ...imageBlocks,
-      { type: 'text', text: `You are assisting a licensed dentist by generating preliminary, non-diagnostic observations from radiographs, for that dentist's independent clinical review. Do not state or imply definitive diagnoses. Use cautious, hedged language.
-
-Return ONLY strict JSON, no markdown fences, no extra text:
-{
-  "findings": "a clear, hedged summary of OBSERVATIONS (not diagnoses) written as continuous text, using language like 'appears to show' / 'possible' / 'consistent with', referencing tooth numbers if visible",
-  "confidence_note": "one short sentence reminding the reader these are preliminary AI-generated observations, not a diagnosis, and must be independently verified by the treating dentist against original images"
-}` }
-    ];
-
-    const res = await fetch('/api/analyze-xray', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 1500,
-        messages: [ { role: 'user', content } ]
-      })
-    });
-
-    let data;
-    if (!res.ok) {
-      const errText = await res.text();
-      console.error('/api/analyze-xray non-OK response:', errText.slice(0, 500));
-      throw new Error(`Analysis failed (${res.status}): ${errText || 'Unknown server error'}`);
-    }
-
-    try {
-      data = await res.json();
-    } catch (parseErr) {
-      const fallbackText = await res.text().catch(() => '');
-      console.error('/api/analyze-xray JSON parse error. Raw response:', fallbackText.slice(0, 500));
-      throw new Error('X-ray analysis response was not valid JSON. Please try again.');
-    }
-
-    if (data.error) throw new Error(data.error?.message || data.error || 'Analysis failed.');
-
-    const raw = data.content.map(b => b.text || '').join('');
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('No JSON found in response.');
-
-    const cleaned = jsonMatch[0]
-      .replace(/,\s*([}\]])/g, '$1')
-      .replace(/[\u201C\u201D]/g, '"')
-      .replace(/[\u2018\u2019]/g, "'");
-
-    const result = JSON.parse(cleaned);
-
-    const diagnosisField = document.getElementById('diagnosis');
-    const existing = diagnosisField.value.trim();
-    diagnosisField.value = existing
-      ? `${existing}\n\nPreliminary AI-generated radiographic observations (UNVERIFIED — confirm against original images before use): ${result.findings}`
-      : `Preliminary AI-generated radiographic observations (UNVERIFIED — confirm against original images before use): ${result.findings}`;
-
-    status.textContent = result.confidence_note || 'Preliminary observations added below — these are not a diagnosis and must be independently verified against the original images.';
-    status.style.color = '#b45309';
-    status.style.fontWeight = '600';
-  } catch (e) {
-    console.error('X-ray analysis error:', e);
-    status.textContent = 'Error analysing X-rays: ' + e.message;
-  } finally {
-    btn.disabled = false;
-  }
-}
 
 async function literatureSearch(term, maxResults) {
   const url = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encodeURIComponent(term)}&retmax=${maxResults}&sort=relevance&retmode=json`;
@@ -916,11 +841,7 @@ function resetForm() {
   document.getElementById('chiefComplaint').value = '';
   document.getElementById('diagnosis').value = '';
   document.getElementById('notes').value = '';
-  xrayFiles = [];
-  document.getElementById('xrayInput').value = '';
-  document.getElementById('xrayPreview').innerHTML = '';
-  document.getElementById('xrayStatus').textContent = '';
-  document.getElementById('btnAnalyzeXray').style.display = 'none';
+  if (window.TreatIQXray) window.TreatIQXray.reset();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 </script>
